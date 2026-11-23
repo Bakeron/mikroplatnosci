@@ -530,7 +530,7 @@ tr:hover .uchwyt::before,
 .dopisek--prognoza[data-ocena="taniej"] { color: var(--zielony); }
 
 .dopisek--uwaga { color: var(--czerwony); font: italic 12.5px var(--f-tytul); }
-.dopisek--termin { margin-top: 3px; padding: 0; font-variant-numeric: tabular-nums; }
+.dopisek--termin { margin-top: 6px; padding: 0; font-variant-numeric: tabular-nums; }
 /* inny okres pod przełącznikiem (co kwartał, co 2 lata) i moja część wspólnej płatności pod kosztem */
 .dopisek--okres { margin-top: 3px; color: var(--atrament); font: italic 12px var(--f-tytul); }
 .dopisek--czesc { text-align: right; color: var(--atrament); white-space: nowrap; }
@@ -567,7 +567,7 @@ tr:hover .uchwyt::before,
 .po-terminie .zaplac__tekst { color: var(--atrament); font-weight: 800; }
 .po-terminie .lont--zalegle .lont__liczba { color: var(--atrament); }
 .zaplac[hidden] { display: none; }
-.zaplac { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin-top: 3px; }
+.zaplac { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; margin-top: 6px; }
 .zaplac__tekst { color: var(--czerwony); font: italic 600 12.5px var(--f-tytul); }
 /* ☐ zapłacone - pole do zaznaczenia (nie informacja o stanie); po zaznaczeniu wiersz wraca do normy */
 .zaplac__pole { display: inline-flex; align-items: center; gap: 4px; color: var(--atrament); font: 600 11.5px var(--f-liczby); white-space: nowrap; cursor: pointer; }
@@ -576,12 +576,12 @@ tr:hover .uchwyt::before,
 .zaplac--wczesnie .zaplac__pole { color: var(--olowek); font-weight: 400; }
 .zaplac--wczesnie .zaplac__pole input { accent-color: var(--olowek); }
 .zaplac--oplacone .zaplac__pole input { accent-color: var(--zielony); }
-/* kwota za każdym razem inna: „ile? [230,00] PLN zapisz” po zaznaczeniu „zapłacone” */
+/* kwota za każdym razem inna: „ile? [230,00] PLN”, pod spodem „zapisz” - po zaznaczeniu „zapłacone” */
 .zaplac__kwota[hidden] { display: none; }
-.zaplac__kwota { display: flex; align-items: center; gap: 4px; width: 100%; }
+.zaplac__kwota { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; width: 100%; }
 .zaplac__pytanie { color: var(--atrament); font: italic 600 12.5px var(--f-tytul); }
 .pole--zaplacono { width: 64px; padding: 2px; font-size: 14px; box-shadow: inset 0 -1px 0 var(--atrament); }
-.zaplac__ok { padding: 0 2px; border: 0; background: transparent; color: var(--atrament); font: italic 600 12.5px var(--f-tytul); text-decoration: underline; text-underline-offset: 3px; }
+.zaplac__ok { flex-basis: 100%; text-align: left; padding: 2px 2px 0; border: 0; background: transparent; color: var(--atrament); font: italic 600 12.5px var(--f-tytul); text-decoration: underline; text-underline-offset: 3px; }
 
 /* „⋯” na końcu wiersza i karteczka z ustawieniami (popover nad tabelą, przy przycisku) */
 .wiecej {
