@@ -5,6 +5,7 @@
 
 import { poprawneFunkcje, poprawneWaluty } from './funkcje.js';
 import { poprawnyJezyk } from './teksty.js';
+import { zapiszPlik } from './magazyn.js';
 
 const DOMYSLNE = { lokalnie: true, motyw: '', prowizja: 0, funkcje: poprawneFunkcje(), powiadomienia: null, wTle: false, zasobnik: false, jezyk: '', wprowadzenie: false, kolejnosc: 'termin', budzet: 0, waluty: null, dawneWalutyObce: false };
 
@@ -53,8 +54,9 @@ export async function wczytajUstawienia(plik) {
 }
 
 // Pola, których urządzenie nie podaje (telefon zapisuje tylko „lokalnie”), nie trafiają do pliku.
+// Przez plik tymczasowy (zapiszPlik) - Android zamykający aplikację w trakcie zapisu nie zostawia uciętego pliku.
 export async function zapiszUstawienia(plik, ustawienia) {
-  await Neutralino.filesystem.writeFile(plik, JSON.stringify({
+  await zapiszPlik(plik, JSON.stringify({
     lokalnie: ustawienia.lokalnie !== false,
     motyw: ustawienia.motyw || undefined,
     prowizja: ustawienia.prowizja || undefined,

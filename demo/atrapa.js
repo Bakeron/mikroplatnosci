@@ -221,7 +221,7 @@
       b.className = 'przycisk-tekst';
       b.textContent = ang() ? 'download a sample statement (CSV)' : 'pobierz przykładowy wyciąg (CSV)';
       b.addEventListener('click', () => pobierz('przykladowy-wyciag-mbank.csv', window.__demo.wyciag()));
-      p.append(ang() ? 'No statement at hand? ' : 'Nie masz wyciągu pod ręką? ', b, ang() ? ', then choose it in "Import from bank statement…".' : ', potem wybierz go w „Import z wyciągu bankowego…”.');
+      p.append(ang() ? 'No statement at hand? ' : 'Nie masz wyciągu pod ręką? ', b, ang() ? ', then choose it in “Import from a bank statement…”.' : ', potem wybierz go w „Import z wyciągu bankowego…”.');
       bank.after(p);
     }
   }

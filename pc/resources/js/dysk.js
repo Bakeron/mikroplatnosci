@@ -111,7 +111,7 @@ async function formularz(adres, pola) {
 const opisBledu = (dane) => 'Google: ' + (typeof dane.error === 'string' ? dane.error.slice(0, 80) : t('nieznany błąd'));
 
 function przyjmijToken(d) {
-  if (typeof d.access_token !== 'string') throw new Error(t('Google nie oddał dostępu'));
+  if (typeof d.access_token !== 'string') throw new Error(t('Google nie przyznał dostępu'));
   dysk.dostep = d.access_token;
   dysk.wazneDo = Date.now() + ((Number(d.expires_in) || 3600) - 60) * 1000;
   if (typeof d.refresh_token === 'string') dysk.odswiezajacy = d.refresh_token;
@@ -224,8 +224,9 @@ async function zapytanie(adres, opcje = {}) {
 }
 
 // Szukanie pliku danych w „Moim dysku” (z drive.file Google pokazuje tylko pliki utworzone przez aplikację).
+// Only files owned by this account - a file someone else shared would otherwise get all the data uploaded to it.
 const SZUKAJ = 'https://www.googleapis.com/drive/v3/files?spaces=drive&q='
-  + encodeURIComponent(`name = '${NAZWA_PLIKU}' and trashed = false`) + '&orderBy=modifiedTime%20desc';
+  + encodeURIComponent(`name = '${NAZWA_PLIKU}' and trashed = false and 'me' in owners`) + '&orderBy=modifiedTime%20desc';
 
 // Treść pliku z Dysku albo null, gdy jeszcze go tam nie ma. Kilka plików (np. skopiowany) - najnowszy.
 export async function pobierzZDysku() {

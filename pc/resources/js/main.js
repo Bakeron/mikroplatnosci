@@ -46,6 +46,7 @@ const stan = {
   plikUstawien: '',
   lokalnie: true, // „Zapisuj lokalnie” - wyłączone: dane tylko w pamięci i na Google Dysku
   doWyslania: false, // bez zapisu lokalnego: są zmiany, których jeszcze nie ma na Dysku
+  wysylam: false, // trwa wysyłka tych zmian na Dysk
   timerWysylki: null,
   kursyStatus: '', // pobieram / ok / offline
   motyw: 'ciemny', // ciemny / jasny
@@ -214,7 +215,8 @@ async function wyslijZaleglosci() {
     return false;
   }
   stan.doWyslania = false; // zmiany w trakcie wysyłki ustawią to od nowa
-  const ok = await dysk.synchronizuj(true);
+  stan.wysylam = true; // zamknięcie okna czeka na trwającą wysyłkę i pyta, gdy się nie skończyła
+  const ok = await dysk.synchronizuj(true).finally(() => { stan.wysylam = false; });
   if (!ok) stan.doWyslania = true;
   return ok;
 }
@@ -236,10 +238,11 @@ function odswiezMiejsceZapisu() {
   if (!stan.zablokowany) $('dodaj').disabled = bezZapisu;
 }
 
-const zapiszMojeUstawienia = () => zapiszUstawienia(stan.plikUstawien, {
+// Dopiero po wczytaniu ustawień do stan - druga kopia (4 s z komunikatem) nie nadpisuje ich domyślnymi.
+const zapiszMojeUstawienia = () => (!stan.ustawieniaWczytane ? Promise.resolve() : zapiszUstawienia(stan.plikUstawien, {
   lokalnie: stan.lokalnie, motyw: stan.motyw, prowizja: pobierzProwizje(), funkcje: pobierzFunkcje(), powiadomienia: stan.powiadomienia, wTle: stan.wTle, zasobnik: stan.zasobnik,
   jezyk: stan.jezyk, wprowadzenie: stan.wprowadzenie, budzet: stan.budzet, waluty: pobierzWaluty(),
-}).catch(console.error);
+}).catch(console.error));
 
 // Włączenie zapisu lokalnego: obecne dane (np. pobrane z Dysku) trafiają do pliku na komputerze.
 // Plik, który mimo wszystko jeszcze jest (np. nie dał się usunąć), najpierw idzie do kopii.
@@ -276,6 +279,8 @@ async function wylaczZapisLokalny() {
   stan.niezapisane = false;
   await stan.zapis;
   stan.lokalnie = false;
+  // Zmiany wpisane w trakcie wysyłki poszły tylko do pliku, który zaraz zniknie - jeszcze jedna wysyłka.
+  if (polaczony) zaplanujWysylke();
   await zapiszMojeUstawienia();
   try {
     await usunDaneLokalne(stan.plik, stan.folderKopii);
@@ -672,6 +677,7 @@ function pokazFiltr() {
 
 // C15: przywrócenie z „Anulowanych” - wiersz wraca na swoje miejsce w tabeli.
 function przywrocWpis(wpis) {
+  wpis = aktualnyWpis(wpis);
   wpis.anulowano = '';
   wpis.zmieniono = czasZmiany(wpis);
   renderujTabele();
@@ -733,7 +739,7 @@ async function sprawdzPowiadomienia() {
 
 function odswiezDodatki() {
   const { roczne, jednorazowe } = zbierzAlarmy(stan.wpisy);
-  wypelnijListe($('alarmy-roczne'), roczne, t('Żadna roczna płatność w ciągu 3 miesięcy.'), false);
+  wypelnijListe($('alarmy-roczne'), roczne, t('Żadnej rocznej płatności w ciągu 3 miesięcy.'), false);
   wypelnijListe($('alarmy-jednorazowe'), jednorazowe, t('Nic do wycofania.'), true);
   renderujMiarke($('miarka'), [...roczne, ...jednorazowe]);
   pokazWaluty();
@@ -972,7 +978,11 @@ $('okno-potwierdz').addEventListener('click', () => {
 });
 
 // naZawsze: usunięcie z pliku (zapamiętane dla scalania z Dyskiem); inaczej - do „Anulowanych” z dzisiejszą datą (C15).
+// Ten sam wpis w obecnych danych - scalenie z Dyskiem w trakcie pytania mogło podmienić obiekty w stan.wpisy.
+const aktualnyWpis = (wpis) => stan.wpisy.find((w) => w.id === wpis.id) ?? wpis;
+
 function usunWpis(wpis, naZawsze) {
+  wpis = aktualnyWpis(wpis);
   // „usuń na zawsze” w „Anulowanych”: fokus zostaje w tej sekcji (na tym samym miejscu listy), a nie na „+ dopisz”.
   const przyciskiUsun = () => [...$('anulowane').querySelectorAll('.anulowane__przycisk--usun')];
   const miejsceWAnulowanych = naZawsze && anulowana(wpis) ? przyciskiUsun().indexOf(document.activeElement) : -1;
@@ -1184,6 +1194,8 @@ async function start() {
     stan.zablokowany = true;
     $('dodaj').disabled = true; // nothing would save a new row
     pokazBlad(t('Nie udało się przygotować folderu na dane. Zmiany nie będą zapisywane.'));
+    // Start z Windows (okno schowane, a bez blokady nie będzie ikony w zasobniku) - komunikat musi być widać.
+    if (zAutostartu) pokazOkno().catch(console.error);
     console.error(e);
   }
 
@@ -1198,6 +1210,7 @@ async function start() {
   stan.wprowadzenie = ustawienia.wprowadzenie === true;
   stan.budzet = poprawnyBudzet(ustawienia.budzet);
   stan.zasobnik = ustawienia.zasobnik === true;
+  stan.ustawieniaWczytane = true;
   zastosujJezyk();
   if (!stan.zablokowany) {
     if (stan.zasobnik) pokazIkone();
@@ -1333,9 +1346,12 @@ async function zakonczAplikacje() {
   if (stan.niezapisane && czyZapisywac(stan) && !await zapytaj(t('Nie udało się zapisać ostatnich zmian. Zamknąć mimo to? Te zmiany przepadną.'))) return;
   // Bez zapisu lokalnego niewysłane zmiany idą na Dysk przed zamknięciem (najwyżej 15 s) - także gdy
   // akurat trwa inna wymiana z Dyskiem (wtedy wysyłka zaraz po niej, a nie dopiero za 3 s).
-  if (stan.doWyslania) await Promise.race([poWymianie(stan).then(wyslijZaleglosci), new Promise((r) => setTimeout(r, LIMIT_WYSYLKI_PRZY_ZAMKNIECIU))]);
-  // Wysyłka się nie udała (np. brak internetu), a zmian nie ma na komputerze - bez pytania przepadłyby po cichu.
-  if (stan.doWyslania && !stan.lokalnie && !await zapytaj(t('Nie udało się wysłać zmian na Google Dysk (brak internetu?). Zamknąć mimo to? Te zmiany przepadną.'))) return;
+  // Trwająca wysyłka (doWyslania już false) też liczy się jako niewysłane zmiany, dopóki się nie skończy.
+  const niewyslane = () => stan.doWyslania || stan.wysylam;
+  if (niewyslane()) await Promise.race([poWymianie(stan).then(wyslijZaleglosci), new Promise((r) => setTimeout(r, LIMIT_WYSYLKI_PRZY_ZAMKNIECIU))]);
+  // Wysyłka się nie udała (np. brak internetu) albo nie zdążyła w limicie, a zmian nie ma na komputerze -
+  // bez pytania przepadłyby po cichu.
+  if (niewyslane() && !stan.lokalnie && !await zapytaj(t('Nie udało się wysłać zmian na Google Dysk (brak internetu?). Zamknąć mimo to? Te zmiany przepadną.'))) return;
   await zwolnijBlokade(); // druga kopia (bez zajętej blokady) niczego nie usuwa
   Neutralino.app.exit();
 }

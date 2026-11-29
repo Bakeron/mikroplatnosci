@@ -145,7 +145,6 @@ li:has(> .t-dopisek, > .t-ile:not([hidden])) .karta { border-bottom: 0; }
 .t-prowizja[hidden] { display: none; }
 .t-prowizja__pole { display: flex; align-items: center; gap: 6px; color: var(--atrament); font: 15px var(--f-liczby); }
 .t-prowizja input { width: 62px; min-height: 44px; padding: 8px; border: 1px solid var(--linia); border-radius: 6px; background: var(--papier-2); color: var(--atrament); font: 400 16px var(--f-tekst); text-align: right; }
-/* Usuwanie danych pod paragonem: napisy-przyciski jak w nagłówku, w kolorze ołówka (rzadko używane). */
 /* D17: filtr - ta sama przegródka co na PC, ale kategorie w jednym rzędzie przewijanym palcem; cele dotyku 44 px */
 .t-filtr { display: grid; gap: 4px; margin: 6px 0 4px; }
 .t-filtr[hidden] { display: none; }
@@ -227,7 +226,7 @@ li:has(> .t-dopisek, > .t-ile:not([hidden])) .karta { border-bottom: 0; }
 .karta .znaczki { margin: 0; }
 .t-dopisek--faktura .t-dopisek__tekst { color: var(--atrament); }
 
-/* E23, E24: kopia, eksport, import - zwinięte pod paragonem, jak grupy w arkuszu */
+/* E23, E24: kopia, eksport, import - w ustawieniach, zakładka „Kopia i import” */
 .t-plik .plik__akcja { display: block; width: 100%; min-height: 44px; }
 .t-plik__stan { min-height: 20px; margin: 4px 0 8px; color: var(--olowek); font: italic 14px var(--f-tytul); overflow-wrap: anywhere; }
 .t-plik__stan--blad { color: var(--czerwony); font-weight: 600; }

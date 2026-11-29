@@ -140,7 +140,7 @@ test('Dysk usuwa 3 pozycje - pytanie; odmowa = dane bez zmian, bez zapisu i bez 
   odpowiedz = false;
   await sync.synchronizuj(true, true);
   assert.equal(pytania.length, 1);
-  assert.match(pytania[0], /usuwają z tego urządzenia 3 pozycje./);
+  assert.match(pytania[0], /usuną z tego urządzenia 3 pozycje./);
   assert.deepEqual(idki(), ['a', 'b', 'c', 'd']);
   assert.equal(zapisow, 0);
   assert.equal(wyslane.length, 0);
@@ -160,9 +160,15 @@ test('Dysk usuwa 2 pozycje - bez pytania', async () => {
 
 test('Dysk bez zmian - bez zapisu na urządzeniu; zmiana z Dysku - jeden zapis', async () => {
   naDysku = JSON.stringify({ wersja: 2, wpisy: stan.wpisy, usuniete: [] });
-  await sync.synchronizuj(false);
+  const wierszeTabeli = [...stan.wpisy]; // obiekty, które edytują wiersze tabeli
+  await sync.synchronizuj(true);
   assert.equal(zapisow, 0);
-  assert.match(stanDysku().textContent, /pobrano z Dysku/);
+  // Bez zmiany stan zostaje przy tych samych obiektach - inaczej edycja w wierszu nie trafiłaby do zapisu ani na Dysk.
+  assert.ok(stan.wpisy.every((x, i) => x === wierszeTabeli[i]));
+  wierszeTabeli[0].nazwa = 'po wymianie';
+  await sync.synchronizuj(true);
+  assert.equal(JSON.parse(wyslane.at(-1)).wpisy[0].nazwa, 'po wymianie');
+  assert.match(stanDysku().textContent, /wysłano na Dysk/);
   naDysku = JSON.stringify({ wersja: 2, wpisy: [...stan.wpisy, w('e', '12:00')], usuniete: [] });
   await sync.synchronizuj(false);
   assert.equal(zapisow, 1);
@@ -193,11 +199,12 @@ test('„Usuń z Dysku” - odmowa: nic nie znika, synchronizacja zostaje', asyn
   assert.equal(document.getElementById('dysk-usun').hidden, false);
 });
 
-test('„Usuń z Dysku” przy wyłączonym zapisie lokalnym - najpierw włącza zapis lokalny, potem kasuje plik i wyłącza synchronizację', async () => {
-  naDysku = '{}';
+test('„Usuń z Dysku” przy wyłączonym zapisie lokalnym - najpierw pobiera dane, włącza zapis lokalny, potem kasuje plik i wyłącza synchronizację', async () => {
+  naDysku = JSON.stringify({ wersja: 2, wpisy: [w('e', '12:00')], usuniete: [] });
   lokalnie = false;
   await document.getElementById('dysk-usun').kliknij();
   assert.match(pytania[0], /Włączy się zapis na tym urządzeniu/);
+  assert.ok(idki().includes('e'), 'dane z Dysku pobrane przed usunięciem');
   assert.equal(wlaczonoLokalnie, 1);
   assert.deepEqual(usuniete, ['https://www.googleapis.com/drive/v3/files/P1']);
   assert.equal(JSON.parse(pliki.get('test/google.json')).odswiezajacy, undefined, 'dostęp do Google zapomniany');
@@ -206,6 +213,14 @@ test('„Usuń z Dysku” przy wyłączonym zapisie lokalnym - najpierw włącza
   // Przywrócenie połączenia dla ewentualnych kolejnych testów.
   pliki.set('test/google.json', DOSTEP);
   await przygotujDysk('test');
+});
+
+test('„Usuń z Dysku” bez zapisu lokalnego, gdy pobranie się nie udaje - nic nie usunięte, zapis lokalny bez zmian', async () => {
+  naDysku = '{to nie jest JSON';
+  lokalnie = false;
+  await document.getElementById('dysk-usun').kliknij();
+  assert.equal(wlaczonoLokalnie, 0);
+  assert.equal(usuniete.length, 0);
 });
 
 test('wyłączenie synchronizacji bez zapisu lokalnego - pytanie; odmowa zostawia połączenie', async () => {

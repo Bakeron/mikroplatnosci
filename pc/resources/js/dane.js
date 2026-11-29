@@ -161,6 +161,8 @@ export function bezpiecznyLink(tekst) {
   }
   try {
     const url = new URL(s);
+    // "https://bank.pl@evil.example" looks like bank.pl but opens evil.example.
+    if (url.username || url.password) return null;
     return url.protocol === 'http:' || url.protocol === 'https:' ? url.href : null;
   } catch {
     return null;
@@ -179,7 +181,8 @@ export function parsujKoszt(tekst) {
   if (/^\d{1,3}(\.\d{3})+,\d*$/.test(s)) s = s.replace(/\./g, ''); // „1.234,56” - kropki jako separator tysięcy
   s = s.replace(',', '.');
   if (!s) return null;
-  if (!/^\d+(\.\d+)?$/.test(s)) return undefined;
+  // Najwyżej 12 cyfr przed przecinkiem - dłuższe dawałyby „1e+21” w polu albo Infinity (w pliku null).
+  if (!/^\d{1,12}(\.\d+)?$/.test(s)) return undefined;
   return Math.round(parseFloat(s) * 100) / 100;
 }
 
@@ -187,7 +190,9 @@ export function parsujKoszt(tekst) {
 // więc pobranie z Google Dysku nie dopisuje go za każdym razem jako nowego (skrót FNV-1a).
 function idZTresci(w) {
   let h = 0x811c9dc5;
-  for (const znak of JSON.stringify([w.nazwa, w.opis, w.od, w.do, w.koszt, w.link])) {
+  // Only plain values - a deeply nested array from a crafted file would make JSON.stringify throw.
+  const p = (v) => (typeof v === 'string' || typeof v === 'number' ? v : null);
+  for (const znak of JSON.stringify([p(w.nazwa), p(w.opis), p(w.od), p(w.do), p(w.koszt), p(w.link)])) {
     h = Math.imul(h ^ znak.charCodeAt(0), 0x01000193) >>> 0;
   }
   return 'bez-id-' + h.toString(36);
@@ -210,7 +215,10 @@ const lista = (v, sprawdz, max) => (Array.isArray(v) ? v.map(sprawdz).filter(Boo
 
 
 export function normalizuj(w) {
-  const tekst = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
+  // Fields are single-line: control characters become spaces, bidi overrides are dropped
+  // (a crafted name could otherwise fake a multi-line or reversed notification text).
+  const tekst = (v, max) => (typeof v === 'string'
+    ? v.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/[‪-‮⁦-⁩]/g, '').slice(0, max) : '');
   const data = (v) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '');
   const kwota = (v) => (Number.isFinite(v) && v >= 0 ? v : null);
   const wynik = {
@@ -311,10 +319,15 @@ export function czasIso(v) {
   return typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/.test(v) ? v : '';
 }
 
+// A crafted file (e.g. 5 MB of deletion marks from Drive) would otherwise stay in the data file forever.
+export const MAKS_USUNIETYCH = 20000;
+
 export function odczytajUsuniete(lista) {
-  return (Array.isArray(lista) ? lista : [])
+  const wynik = (Array.isArray(lista) ? lista : [])
     .filter((u) => u && typeof u.id === 'string' && u.id && czasIso(u.kiedy))
     .map((u) => ({ id: u.id.slice(0, 64), kiedy: u.kiedy }));
+  if (wynik.length <= MAKS_USUNIETYCH) return wynik;
+  return wynik.sort((a, b) => a.kiedy.localeCompare(b.kiedy)).slice(-MAKS_USUNIETYCH);
 }
 
 // Plik z Dysku albo kopia z większą liczbą wpisów jest odrzucana (podmieniona albo uszkodzona - zawiesiłaby aplikację).
@@ -335,9 +348,14 @@ export function odczytajDane(dane, zDysku = false, maks = zDysku ? MAKS_WPISOW_Z
   // Powtórzone id (np. dwa identyczne wpisy bez id) dostają numer - usuwanie i scalanie idą po id.
   // Numer dobierany, aż id jest wolne (np. „a”, „a”, „a-1” → „a”, „a-1”, „a-1-1”).
   const uzyte = new Set();
+  const nastepny = new Map(); // base id -> next number to try (5000 copies of one id stay linear)
   for (const w of wpisy) {
     let id = w.id;
-    for (let n = 1; uzyte.has(id); n++) id = `${w.id.slice(0, 60)}-${n}`;
+    if (uzyte.has(id)) {
+      let n = nastepny.get(w.id) || 1;
+      do id = `${w.id.slice(0, 60)}-${n++}`; while (uzyte.has(id));
+      nastepny.set(w.id, n);
+    }
     w.id = id;
     uzyte.add(id);
   }

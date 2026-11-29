@@ -79,7 +79,7 @@ async function wczytaj() {
 // Zapisy po kolei (dwa naraz pisałyby do tego samego pliku tymczasowego); zapis przez plik
 // tymczasowy i podmianę - zanik zasilania w trakcie zapisu nie zostawia uciętego pliku.
 // Zwraca false, gdy zapis w telefonie się nie udał.
-const BLAD_ZAPISU = tekst('Błąd zapisu na telefonie - ostatnia zmiana może zniknąć.');
+const BLAD_ZAPISU = tekst('Błąd zapisu w telefonie - ostatnia zmiana może zniknąć.');
 let kolejkaZapisu = Promise.resolve(true);
 function zapisz() {
   kolejkaZapisu = kolejkaZapisu.then(async () => {
@@ -200,6 +200,7 @@ function pytanieOKwote(wpis, pole) {
     }
     if (!oznaczZaplate(wpis, wartosc)) return;
     zapisane = true;
+    wiersz.dataset.zapisane = '1'; // przerysowanie po zapisie nie otwiera „ile?” dla następnego terminu
     wpis.zmieniono = czasZmiany(wpis);
     await poZmianie();
   });
@@ -210,6 +211,13 @@ function pytanieOKwote(wpis, pole) {
     pole.focus();
   };
   wiersz.zwin = zwin; // „Wstecz” Androida
+  // Przerysowanie listy (powrót z aplikacji banku, kursy NBP, Dysk) - otwarte „ile?” wraca z wpisaną kwotą, bez animacji.
+  wiersz.przywroc = (wpisana, fokus) => {
+    pole.checked = true;
+    wiersz.hidden = false;
+    kwota.value = wpisana;
+    if (fokus) kwota.focus();
+  };
   kwota.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') zapisz.click();
     else if (e.key === 'Escape') {
@@ -401,7 +409,11 @@ function renderuj() {
   // D17: filtr tylko chowa karty - wyłączona funkcja kasuje też ustawiony filtr.
   stan.filtr = poprawFiltr(stan.filtr);
   const przefiltrowane = posortowane.filter((w) => pasuje(w, stan.filtr));
+  const otwarteIle = [...$('karty').querySelectorAll('.t-ile:not([hidden]):not([data-zapisane])')].map((w) => ({
+    id: w.closest('li')?.dataset.id, kwota: w.querySelector('input').value, fokus: w.contains(document.activeElement),
+  }));
   $('karty').replaceChildren(...przefiltrowane.map(stan.ukladanie ? (w, i) => utworzUkladany(w, i, przefiltrowane) : utworzKarte));
+  for (const o of otwarteIle) [...$('karty').children].find((li) => li.dataset.id === o.id)?.querySelector('.t-ile')?.przywroc(o.kwota, o.fokus);
   $('karty').classList.toggle('t-karty--ukladane', stan.ukladanie);
   for (const opcja of document.querySelectorAll('[data-kolejnosc]')) opcja.setAttribute('aria-pressed', String(opcja.dataset.kolejnosc === stan.kolejnosc));
   $('kolejnosc').hidden = stan.ukladanie || widoczne.length < 2;
@@ -415,7 +427,7 @@ function renderuj() {
   renderujAnulowane($('anulowane'), stan.wpisy, { naPrzywroc: przywroc, naUsun: usunNaZawsze });
 
   const { roczne, jednorazowe } = zbierzAlarmy(stan.wpisy);
-  wypelnijListe($('alarmy-roczne'), roczne, t('Żadna roczna płatność w ciągu 3 miesięcy.'), false);
+  wypelnijListe($('alarmy-roczne'), roczne, t('Żadnej rocznej płatności w ciągu 3 miesięcy.'), false);
   wypelnijListe($('alarmy-jednorazowe'), jednorazowe, t('Nic do wycofania.'), true);
   renderujMiarke($('miarka'), [...roczne, ...jednorazowe]);
   renderujPodsumowanie($('paragon'), stan.wpisy, { budzet: stan.budzet });
@@ -931,6 +943,7 @@ function zastosujJezyk() {
   document.documentElement.style.setProperty('--napis-tak', JSON.stringify(t('tak')));
   document.documentElement.style.setProperty('--napis-nie', JSON.stringify(t('nie')));
   przetlumaczStrone();
+  pola.koszt.placeholder = jezyk() === 'pl' ? '0,00' : '0.00'; // no letters - przetlumaczStrone skips it (like tabela.js on PC)
   przetlumaczPomoc();
   pokazWersje();
 }
@@ -1038,8 +1051,9 @@ async function wylaczZapisLokalny() {
     pokazBlad(t('Nie udało się wysłać na Dysk - dane zostają w telefonie.'));
     return false;
   }
-  if (polaczony) stan.doWyslania = false;
   stan.lokalnie = false;
+  // Changes typed during the upload went only to the file that is about to go - send once more (as on PC).
+  if (polaczony && stan.doWyslania) zaplanujWysylke();
   await zapiszMojeUstawienia();
   await usunPlikDanych().catch((e) => {
     pokazBlad(t('Nie udało się usunąć pliku danych z telefonu.'));
@@ -1075,6 +1089,8 @@ async function usunZTelefonu() {
   stan.wpisy = [];
   stan.usuniete = [];
   stan.ulozono = '';
+  // Pamięć powiadomień od nowa (plik już usunięty) - stara w pamięci zapisałaby go znowu przy planowaniu.
+  pamiecPowiadomien &&= await wczytajPamiec(PLIK_POWIADOMIEN);
   ustawKategorie(null);
   renderuj();
   zaplanujPowiadomienia();
@@ -1291,8 +1307,9 @@ function wstecz() {
   // nad nimi), choć w HTML stoją na końcu - kolejność w HTML nie mówi, które jest na wierzchu.
   const otwarte = [...document.querySelectorAll('dialog[open]')];
   const okno = otwarte.filter((d) => d.id !== 'okno-ustawienia').at(-1) ?? otwarte.at(-1);
-  const grupa = okno?.id === 'arkusz' && okno.querySelector('details.t-grupa[open]');
-  const ile = !okno && document.querySelector('.t-ile:not([hidden])');
+  // Schowana grupa (np. „Pauza” po wyłączeniu „Przedłużać”) i „ile?” na schowanej Liście - pomijane, nic by nie zwinęło się widocznie.
+  const grupa = okno?.id === 'arkusz' && okno.querySelector('details.t-grupa[open]:not([hidden])');
+  const ile = !okno && zakladka === 'lista' && document.querySelector('.t-ile:not([hidden])');
   if (czyPierwszeKroki() && !otwarte.length) zamknijPierwszeKroki(); // dymki „pierwsze kroki” - jak „Pomiń”
   else if (dymek.matches(':popover-open')) dymek.hidePopover();
   else if (grupa) grupa.open = false; // rozwinięta „Dzielę koszt” / „Pauza” - zwinięta, arkusz zostaje

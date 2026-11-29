@@ -85,7 +85,7 @@ test('plik na Dysku: pobranie zwraca treść, a wysyłka nadpisuje znaleziony pl
   // Szukanie w „Moim dysku”, bez plików z kosza; kilka kopii - najnowsza.
   const szukanie = new URL(zapytania.find(lista).adres).searchParams;
   assert.equal(szukanie.get('spaces'), 'drive');
-  assert.equal(szukanie.get('q'), "name = 'mikroplatnosci.json' and trashed = false");
+  assert.equal(szukanie.get('q'), "name = 'mikroplatnosci.json' and trashed = false and 'me' in owners");
   assert.equal(szukanie.get('orderBy'), 'modifiedTime desc');
   await D.wyslijNaDysk('{}');
   assert.ok(zapytania.at(-1).adres.includes('/files/STARY?uploadType=media'));

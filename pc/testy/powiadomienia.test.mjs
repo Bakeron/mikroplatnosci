@@ -90,3 +90,13 @@ test('pamięć sprząta klucze po terminie', () => {
   P.rozplanuj([], p, po9);
   assert.equal(p.pokazane.size, 0);
 });
+
+test('„Zapłać” przy terminie w niedzielę - w dniu „zapłać do” napis „dziś”, nie „za 0 dni”', () => {
+  // Termin 15.11.2026 (niedziela) - zapłać do piątku 13.11.
+  const w = { id: 'z', nazwa: 'z', koszt: 10, waluta: 'PLN', okres: 'M', przedluzac: 'tak', platnoscReczna: true, od: '2026-10-15' };
+  const p = P.przypomnienia([w]).find((x) => x.rodzaj === 'zaplac' && x.napis === 'jutro');
+  assert.equal(iso(p.cel), '2026-11-13');
+  const tekst = P.tresc(p, new Date(2026, 10, 13));
+  assert.match(tekst, /^Zapłać dziś, do 13\.11\.2026/);
+  assert.doesNotMatch(tekst, /za 0 dni|za -1/);
+});

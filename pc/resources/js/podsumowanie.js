@@ -14,7 +14,7 @@ export function oszczednoscRoczna(wpis) {
 }
 
 export function policz(wpisy) {
-  const s = { listaMiesieczne: [], listaRoczne: [], miesieczne: 0, roczne: 0, jednorazoweIlosc: 0, jednorazoweKoszt: 0, bezKursu: 0, walutyObce: false, uzyteWaluty: new Set(), prognozaNaMiesiac: 0, jestPrognoza: false, anulowaneIlosc: 0, oszczednoscRok: 0, kategorie: new Map(), firmaMiesiecznie: 0, firmaIlosc: 0 };
+  const s = { listaMiesieczne: [], listaRoczne: [], miesieczne: 0, roczne: 0, jednorazoweIlosc: 0, jednorazoweKoszt: 0, bezKursu: 0, bezOkresu: 0, walutyObce: false, uzyteWaluty: new Set(), prognozaNaMiesiac: 0, jestPrognoza: false, anulowaneIlosc: 0, oszczednoscRok: 0, kategorie: new Map(), firmaMiesiecznie: 0, firmaIlosc: 0 };
 
   for (const wpis of wpisy) {
     // C15: anulowana - poza sumami; liczy się tylko do „oszczędzasz / rok” (moja część, po obecnym kursie).
@@ -36,7 +36,7 @@ export function policz(wpisy) {
     const ok = okres(wpis);
     const dlugi = czyDlugi(ok);
     // Na paragonie krótsze okresy (tydzień, kwartał) przeliczone na miesiąc, dłuższe (2 lata) na rok.
-    const naOkres = (kwota) => (dlugi ? (kwota * 12) / ok.miesiecy : miesiecznie(kwota, ok));
+    const naOkres = (kwota) => (dlugi ? miesiecznie(kwota, ok) * 12 : miesiecznie(kwota, ok));
     const pln = ok.typ && plnCalosc !== null ? naOkres(plnCalosc / osob) : plnCalosc;
     const koszt = pln ?? 0;
 
@@ -64,6 +64,8 @@ export function policz(wpisy) {
       continue;
     }
 
+    // Stary wpis bez okresu (odstęp dat ani miesięczny, ani roczny) - poza sumą, ale z liczbą na paragonie.
+    if (!lista && typeof wpis.koszt === 'number') s.bezOkresu++;
     if (lista === s.listaMiesieczne) s.miesieczne += koszt;
     else if (lista === s.listaRoczne) s.roczne += koszt;
     lista?.push(pozycjaParagonu);
@@ -199,6 +201,7 @@ export function renderujPodsumowanie(kontener, wpisy, opcje = {}) {
     if (prowizja) linie.push(element('div', 'paragon__waluta', t('waluty w sumach: kurs + {prowizja}% prowizji banku', { prowizja: liczbaKrotka(prowizja) })));
   }
   if (s.bezKursu > 0) linie.push(pozycja(t('Bez kursu (poza sumą)'), t('{n} szt.', { n: s.bezKursu }), 'paragon__pozycja--alarm'));
+  if (s.bezOkresu > 0) linie.push(pozycja(t('Bez okresu (poza sumą)'), t('{n} szt.', { n: s.bezOkresu }), 'paragon__pozycja--alarm'));
   linie.push(
     element('hr', 'paragon__kreska'),
     // Po polsku data jak dotąd bez zera na początku (2.11.2026), w innym języku - data() z teksty.js.

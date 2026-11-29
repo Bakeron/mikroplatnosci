@@ -143,7 +143,7 @@ export function odczytajWyciag(tekst) {
       if (kwota === null) continue;
       if (k.kwota < 0) kwota = -Math.abs(kwota); // kolumna „Obciążenia” - zawsze wydatek
       const zKwoty = String(w[k.kwota] ?? '').match(/\b([A-Z]{3})\b/)?.[1];
-      const kod = (k.waluta >= 0 ? w[k.waluta] : zKwoty || '').toUpperCase();
+      const kod = String((k.waluta >= 0 ? w[k.waluta] : zKwoty) ?? '').toUpperCase(); // wiersz krótszy niż nagłówek - bez waluty
       // PKO dopisuje szczegóły w kolumnach bez nagłówka - też do opisu.
       const opis = [...k.opis.map((j) => w[j]), ...w.slice(k.szerokosc)].filter(Boolean).join(' ').replace(/\s+/g, ' ').slice(0, 500);
       operacje.push({ data, kwota, waluta: WALUTY.includes(kod) ? kod : 'PLN', opis });

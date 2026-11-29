@@ -122,3 +122,16 @@ test('ustawPrzedluzanie: zakup 31. dnia - termin po „nie” taki sam jak przed
     mock.timers.setTime(new Date(2026, 10, 10, 10, 0).getTime());
   }
 });
+
+test('okres co 52 tygodnie i dłużej liczy się jak roczny, krótszy - jak miesięczny', async () => {
+  const { okres, czyDlugi } = await import('../resources/js/alarmy.js');
+  assert.equal(czyDlugi(okres({ okres: 'T', coIle: 60 })), true);
+  assert.equal(czyDlugi(okres({ okres: 'T', coIle: 52 })), true);
+  assert.equal(czyDlugi(okres({ okres: 'T', coIle: 51 })), false);
+});
+
+test('termin przedłużanej co tydzień z zakupem sprzed 100 lat - nie w przeszłości', async () => {
+  const { termin, dzis } = await import('../resources/js/alarmy.js');
+  const t = termin({ od: '1926-11-02', okres: 'T', przedluzac: 'tak' }).data;
+  assert.ok(t >= dzis());
+});

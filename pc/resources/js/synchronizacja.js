@@ -31,7 +31,7 @@ function ilePozycji(n) {
 }
 
 // stan: { wpisy, usuniete, zablokowany, synchronizacja }; poScaleniu: zapis i odświeżenie widoku;
-// klasaBledu: klasa stanu przy błędzie; strona Google otwiera się dopiero przyciskiem „Kopiuj kod i otwórz Google”;
+// klasaBledu: klasa stanu przy błędzie; strona Google otwiera się dopiero przyciskiem „Skopiuj kod i otwórz Google”;
 // czyLokalnie / wlaczLokalnie: „Zapisuj lokalnie” (przed usunięciem z Dysku zapis na urządzeniu
 // musi być włączony, inaczej dane znikną); naOdswiez: po każdej zmianie stanu przycisków;
 // obrazKodu(tekst): element z kodem QR projektu Google dla telefonu (tylko PC - telefon go skanuje).
@@ -150,13 +150,17 @@ export function polaczSynchronizacje({ stan, poScaleniu, klasaBledu, czyLokalnie
       // mocno do przodu) - tylko po potwierdzeniu.
       const zostaja = new Set(wynik.wpisy.map((w) => w.id));
       const ileUsuwa = stan.wpisy.filter((w) => !zostaja.has(w.id)).length;
-      if (ileUsuwa > 2 && !confirm(t('Dane z Google Dysku usuwają z tego urządzenia {ile}. Usunąć je?', { ile: ilePozycji(ileUsuwa) }))) {
+      if (ileUsuwa > 2 && !confirm(t('Dane z Google Dysku usuną z tego urządzenia {ile}. Usunąć je?', { ile: ilePozycji(ileUsuwa) }))) {
         throw new Error(t('przerwano - dane na tym urządzeniu bez zmian'));
       }
-      Object.assign(stan, wynik);
-      ustawKategorie(kategorie);
       // Zapis i odświeżenie widoku tylko, gdy Dysk coś zmienił (zwykle nic - pobranie przy każdym starcie telefonu).
-      if (stanTeraz() !== przed) await poScaleniu();
+      // Bez zmiany stan zostaje przy swoich obiektach - wiersze tabeli edytują dalej te same wpisy
+      // (scal zwraca kopie, a widok bez przebudowy trzymałby stare obiekty i edycje by przepadały).
+      if (JSON.stringify([wynik.wpisy, wynik.usuniete, wynik.ulozono, kategorie]) !== przed) {
+        Object.assign(stan, wynik);
+        ustawKategorie(kategorie);
+        await poScaleniu();
+      }
     }
     if (wyslij) {
       pokaz(t('wysyłam na Dysk…'));
@@ -224,6 +228,9 @@ export function polaczSynchronizacje({ stan, poScaleniu, klasaBledu, czyLokalnie
       + (lokalnie ? t('Dane na tym urządzeniu zostają.') : t('Włączy się zapis na tym urządzeniu, żeby dane z niego nie zniknęły.')) + ' '
       + t('Na drugim urządzeniu też wyłącz synchronizację - inaczej wyśle swoje dane na Dysk od nowa.');
     if (!confirm(pytanie)) return;
+    // Bez zapisu lokalnego dane na urządzeniu mogą być niepełne (np. start bez internetu - pusta lista):
+    // najpierw pobranie i scalenie, żeby zapis na urządzeniu nie zastąpił danych pustą listą przed usunięciem z Dysku.
+    if (!lokalnie && !(await synchronizuj(false))) return;
     stan.synchronizacja = true;
     odswiez();
     pokaz(t('usuwam z Dysku…'));

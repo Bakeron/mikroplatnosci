@@ -27,7 +27,7 @@ Lista i edycja pozycji na telefonie. Zrzuty pochodzą z [instrukcji](https://mik
 - **Synchronizacja z Google Dyskiem** - zmiany z telefonu trafiają na komputer i odwrotnie. Są scalane pole po polu, więc gdy dwie osoby zmienią w tej samej pozycji różne rzeczy, zostają obie zmiany. Telefon wysyła i pobiera dane sam, a komputer z zapisem lokalnym robi to przyciskami „↓ Pobierz z Dysku” i „↑ Wyślij na Dysk”.
 - **Wspólne dane dla kilku osób** (np. domowników z telefonami) - wszystkie urządzenia korzystają z jednego pliku na Dysku właściciela danych i widzą te same pozycje. Właściciel potwierdza dostęp swoim kontem Google, wpisując na stronie Google kod pokazany w aplikacji. Druga osoba nie poznaje jego hasła, a aplikacja nie widzi poczty, zdjęć ani innych plików.
 - **Gdzie trzymać dane** - na urządzeniu, na Google Dysku albo w obu miejscach. Przyciski „Usuń z komputera” i „Usuń z Dysku” kasują dane z jednego miejsca. Nie trzeba zakładać konta.
-- **Powiadomienia** - przypominają o pozycjach oznaczonych „Przedłużać: nie”, zanim się odnowią.
+- **Powiadomienia** - przypominają o pozycjach oznaczonych „Przedłużać: nie”, zanim się odnowią. Można też włączyć przypomnienie o terminie płatności ręcznej, o drogiej płatności, która pobierze się sama, i o podwyżce ceny.
 - **O aplikacji** - wersja, prywatność w skrócie, kontakt i licencje bibliotek.
 
 Wygląd wynika z jednego pomysłu, czyli **zeszytu rachunkowego**. Stąd liniatura, czerwony margines, paragon z ząbkowanym brzegiem i pieczątka „Wykreśl”. Są dwa motywy, „noc” i „dzień”.
@@ -99,7 +99,7 @@ Testy w `pc/testy/` sprawdzają format danych, scalanie i przebieg synchronizacj
 
 ## Licencja
 
-Projekt jest udostępniony na licencji MIT (plik `LICENSE`). Kod można dowolnie używać, zmieniać i rozpowszechniać, zachowując informację o autorze. Użyte biblioteki i czcionki mają własne licencje (MIT, Apache 2.0, SIL OFL). Ich lista jest w oknie „O aplikacji”, a pełna licencja Neutralinojs w `pc/instalacja/LICENSE-Neutralinojs.txt`.
+Projekt jest udostępniony na licencji MIT (plik `LICENSE`). Kodu można dowolnie używać, można go też zmieniać i rozpowszechniać, zachowując informację o autorze. Użyte biblioteki i czcionki mają własne licencje (MIT, Apache 2.0, SIL OFL). Ich lista jest w oknie „O aplikacji”, a pełna licencja Neutralinojs w `pc/instalacja/LICENSE-Neutralinojs.txt`.
 
 ---
 
@@ -110,7 +110,7 @@ Mikropłatności ("micropayments") shows the actual cost of a given period (conv
 - A "fuse" bar next to each item burns down to the renewal date.
 - A receipt with monthly and yearly totals in PLN.
 - Reminders for manually paid bills and for subscriptions to cancel.
-- Optional sync between devices through one file in the user's Google Drive, merged field by field, with no own server.
+- Optional sync between devices through one file in the user's Google Drive, merged field by field, without a server of its own.
 
 Built with Neutralinojs (Windows), Capacitor (Android), plain JavaScript and the Node.js test runner.
 

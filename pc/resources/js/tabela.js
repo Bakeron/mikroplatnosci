@@ -4,7 +4,7 @@ import { termin, formatujDate, parsujDate, doPlatnosci, dniTekst, kiedyTekst, us
 import { waluta, przeliczNaPln, formatujKwote } from './waluty.js';
 import { bezpiecznyLink, formatujKoszt, parsujKoszt, nazwaWpisu, zapiszZmianeCeny, kategorieWyboru, oznaczKategorie, OKRESY, nazwaKategorii, ustawPauze, wznowDzis, usunPauze, bezZaleglegoOdbioru, czasZmiany } from './dane.js';
 import { element, pokazPlynnie, trescObokKrzyzyka, zamienPoKolei } from './dom.js';
-import { funkcja, reczna as recznaWpisu, zmiennaKwota, osobWpisu, kategoriaWpisu, firmowa, walutyWyboru, walutaNastepnej, zmianaNastepnej } from './funkcje.js';
+import { funkcja, reczna as recznaWpisu, zmiennaKwota, osobWpisu, kategoriaWpisu, firmowa, walutyWyboru, walutaNastepnej, zmianaNastepnej, cenaNastepna } from './funkcje.js';
 import { przyciskPomocy } from './pomoc.js';
 import { t, tekst, jezyk, liczba, region } from './teksty.js';
 
@@ -148,6 +148,13 @@ export function utworzWiersz(wpis, { onZmiana: zglosZmiane, onUsun, onOtworz, on
   // Kwota za każdym razem inna: po zaznaczeniu „zapłacone” pytanie, ile zapłacono (podpowiedź - ostatnia kwota).
   const zaplacKwota = element('div', 'zaplac__kwota');
   zaplacKwota.hidden = true;
+  // Otwarte pytanie „ile?” - stan zamiast zaplacKwota.hidden, które zmienia się dopiero po animacji chowania.
+  let pytamOKwote = false;
+  // Waluta płatności w pytaniu „ile?”: termin już po cenie następnej - jej waluta (oznaczZaplate przełącza na nią pozycję).
+  const walutaZaplaty = () => {
+    const dz = terminZaplaty(wpis);
+    return dz && cenaNastepna(wpis) !== null && (!wpis.prognozaOd || isoDnia(dz.data) >= wpis.prognozaOd) ? walutaNastepnej(wpis) : waluta(wpis);
+  };
   const zaplacKwotaPole = pole('text', '', t('Ile zapłacono'), 'pole--koszt pole--zaplacono');
   zaplacKwotaPole.inputMode = 'decimal';
   const zaplacKwotaWaluta = element('span', 'prognoza__waluta');
@@ -260,11 +267,11 @@ export function utworzWiersz(wpis, { onZmiana: zglosZmiane, onUsun, onOtworz, on
     opcja.type = 'button';
     opcja.addEventListener('click', () => {
       // Włączenie „płacę sam” - do zapłaty od dziś (co minęło, pobrało się samo). „Przedłużać” widać przy obu sposobach płatności.
-      if (reczna && !wpis.platnoscReczna) {
-        wpis.platnoscReczna = true;
-        ustawPoczatekZaplaty(wpis, true);
+      // Zmiana w obie strony liczy dzień ceny następnej od nowa (jak na telefonie, dane.js zastosujFormularz).
+      if (reczna !== !!wpis.platnoscReczna) {
+        wpis.platnoscReczna = reczna;
+        ustawPoczatekZaplaty(wpis, reczna);
       }
-      wpis.platnoscReczna = reczna;
       odswiez();
       onZmiana();
     });
@@ -276,7 +283,7 @@ export function utworzWiersz(wpis, { onZmiana: zglosZmiane, onUsun, onOtworz, on
   const platnoscNazwa = element('span', 'karteczka__nazwa', t('Płatność'));
   platnoscNazwa.append(' ', przyciskPomocy(tekst('„Pobiera się sama” - karta albo konto płacą bez Ciebie. „Płacę sam” - rachunek, który płacisz ręcznie (np. prąd): tydzień przed terminem wiersz czerwienieje, a po zapłacie zaznaczasz „☐ zapłacone”.'), tekst('Płatność')));
   // „?” zaraz za „płacę sam” - co się dzieje przed terminem takiej płatności.
-  platnoscWybor.append(przyciskPomocy(tekst('„Płacę sam” - od 7 dni przed terminem wiersz czerwienieje, pojawia się „zapłać do …”, pole „zapłacone” i powiadomienie.'), tekst('płacę sam')));
+  platnoscWybor.append(przyciskPomocy(tekst('„Płacę sam” - od 7 dni przed terminem wiersz czerwienieje i pojawia się „zapłać do …”. Pole „zapłacone” jest zawsze - zaznacz je po zapłacie. Powiadomienie przychodzi, gdy w ustawieniach włączone jest „Zapłać”.'), tekst('płacę sam')));
   platnoscPole.append(platnoscNazwa, platnoscWybor);
   // Tylko przy „płacę sam”: termin w ostatnim dniu miesiąca (np. rachunki, których data zmienia się co miesiąc).
   const koniecPole = element('input', 'przelacznik przelacznik--zwykly');
@@ -454,8 +461,9 @@ export function utworzWiersz(wpis, { onZmiana: zglosZmiane, onUsun, onOtworz, on
     for (const [wartosc, opcja] of okresOpcje) opcja.setAttribute('aria-pressed', String(zwykly && wpis.okres === wartosc));
     okresInny.setAttribute('aria-pressed', String(!zwykly && !!wpis.okres));
     okresDopisek.textContent = zwykly ? '' : nazwaOkresu(wpis);
-    // Wyłączone „Inne okresy” - bez „inny” i grupy „Okres”, chyba że pozycja już ma inny okres (wtedy da się go zmienić).
-    const okresyWidoczne = funkcja('okresy') || (!zwykly && !!wpis.okres);
+    // Wyłączone „Inne okresy” - bez „inny” i grupy „Okres”, chyba że pozycja już ma inny okres (wtedy da się go zmienić)
+    // albo nie ma okresu (stary wpis z odstępem dat np. kwartalnym - do wybrania przez użytkownika).
+    const okresyWidoczne = funkcja('okresy') || !zwykly;
     okresInny.hidden = !okresyWidoczne;
     okresGrupa.det.hidden = !okresyWidoczne;
     // Płatność ręczna blisko terminu (albo po nim): czerwony wiersz, „zapłać do …” i pole ☐ zapłacone.
@@ -475,7 +483,10 @@ export function utworzWiersz(wpis, { onZmiana: zglosZmiane, onUsun, onOtworz, on
     const zt = terminZaplaty(wpis);
     const opl = !dz && oplacone(wpis);
     pokazPlynnie(zaplac, !!zt);
-    if (!zt) pokazPlynnie(zaplacKwota, false);
+    if (!zt) {
+      pytamOKwote = false;
+      pokazPlynnie(zaplacKwota, false);
+    }
     zaplac.classList.toggle('zaplac--wczesnie', !!zt && !dz && !opl);
     zaplac.classList.toggle('zaplac--oplacone', !!opl);
     zaplacTekst.hidden = !dz;
@@ -485,9 +496,9 @@ export function utworzWiersz(wpis, { onZmiana: zglosZmiane, onUsun, onOtworz, on
       zaplacTekst.title = dz.doDnia < dz.data ? t('Termin {termin} wypada w dzień wolny - przelew zleć najpóźniej {data}', { termin: formatujDate(dz.data), data: formatujDate(dz.doDnia) }) : '';
     }
     if (zt) {
-      zaplacPole.checked = !!opl || !zaplacKwota.hidden; // otwarte pytanie „ile?” - pole zostaje zaznaczone
+      zaplacPole.checked = !!opl || pytamOKwote; // otwarte pytanie „ile?” - pole zostaje zaznaczone
       zaplacPole.setAttribute('aria-label', opl ? t('Opłacone z góry - termin {data}. Odznacz, aby cofnąć.', { data: formatujDate(opl) }) : t('Zapłacone - termin {data}', { data: formatujDate(zt.data) }));
-      zaplacKwotaWaluta.textContent = kod;
+      zaplacKwotaWaluta.textContent = walutaZaplaty();
     }
     // Wyłączone „Płacę sam” - bez wyboru płatności (wszystko liczone jak „pobiera się sama”).
     platnoscPole.hidden = !funkcja('platnosc');
@@ -706,7 +717,7 @@ export function utworzWiersz(wpis, { onZmiana: zglosZmiane, onUsun, onOtworz, on
   // Kwota za każdym razem inna - najpierw pytanie „ile?” (Enter zapisuje, Esc albo odznaczenie - rezygnacja).
   zaplacPole.addEventListener('change', () => {
     // Odznaczone „opłacone” - zapłata cofnięta (pomyłka).
-    if (!zaplacPole.checked && zaplacKwota.hidden) {
+    if (!zaplacPole.checked && !pytamOKwote) {
       if (cofnijZaplate(wpis)) {
         odswiez();
         onZmiana();
@@ -714,10 +725,14 @@ export function utworzWiersz(wpis, { onZmiana: zglosZmiane, onUsun, onOtworz, on
       return;
     }
     if (zmiennaKwota(wpis)) {
+      pytamOKwote = zaplacPole.checked;
       pokazPlynnie(zaplacKwota, zaplacPole.checked);
       if (zaplacPole.checked) {
         const ostatnia = wpis.historia?.at(-1)?.kwota;
-        zaplacKwotaPole.value = formatujKoszt(ostatnia ?? wpis.prognoza ?? wpis.koszt);
+        const kodZaplaty = walutaZaplaty();
+        zaplacKwotaWaluta.textContent = kodZaplaty;
+        // Pierwsza płatność w walucie ceny następnej - podpowiedzią ta cena, a nie wpłata w dawnej walucie.
+        zaplacKwotaPole.value = formatujKoszt(kodZaplaty !== waluta(wpis) ? wpis.prognoza : ostatnia ?? wpis.prognoza ?? wpis.koszt);
         zaplacKwotaPole.classList.remove('pole--blad');
         zaplacKwotaPole.focus();
         zaplacKwotaPole.select();
@@ -735,6 +750,7 @@ export function utworzWiersz(wpis, { onZmiana: zglosZmiane, onUsun, onOtworz, on
       zaplacKwotaPole.focus();
       return;
     }
+    pytamOKwote = false;
     pokazPlynnie(zaplacKwota, false);
     if (!oznaczZaplate(wpis, kwota)) return;
     if (document.activeElement !== koszt) koszt.value = formatujKoszt(wpis.koszt);
@@ -746,6 +762,7 @@ export function utworzWiersz(wpis, { onZmiana: zglosZmiane, onUsun, onOtworz, on
     if (e.key === 'Enter') zapiszZaplate();
     else if (e.key === 'Escape') {
       e.preventDefault();
+      pytamOKwote = false;
       pokazPlynnie(zaplacKwota, false);
       zaplacPole.checked = false;
       zaplacPole.focus();

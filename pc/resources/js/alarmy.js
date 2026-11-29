@@ -49,8 +49,9 @@ export function okres(wpis) {
   return { typ: null };
 }
 
-// Rok i dłużej - liczone jak roczne (spis „Roczne”, alarmy 3 / 2 / 1 miesiąc przed, paragon „Roczne”).
-export const czyDlugi = (ok) => ok.miesiecy >= 12;
+// Rok i dłużej - liczone jak roczne (spis „Roczne”, alarmy 3 / 2 / 1 miesiąc przed, paragon „Roczne”);
+// w tygodniach od 52 (okres T ma miesiecy: 0).
+export const czyDlugi = (ok) => (ok.typ === 'T' ? ok.ile >= 52 : ok.miesiecy >= 12);
 
 // Kwota za okres przeliczona na miesiąc (tydzień = 365,25 / 7 / 12 miesiąca).
 export function miesiecznie(kwota, ok) {
@@ -160,7 +161,8 @@ export function termin(wpis, okresWpisu = okres(wpis)) {
     };
     k = Math.max(k0, krokiDo(poczatek, zaplacony, okresWpisu) - 1);
     data = kolejny(k);
-    while (data <= zaplacony && k < 5000) {
+    // Limit liczy kroki pętli, a nie numer okresu (zakup sprzed lat co tydzień ma k ponad 5000 już po skoku).
+    for (let i = 0; data <= zaplacony && i < 5000; i++) {
       k++;
       data = kolejny(k);
     }
@@ -170,7 +172,7 @@ export function termin(wpis, okresWpisu = okres(wpis)) {
   // Skok od razu na okres sprzed dzisiejszego - pętla dociąga tylko 1-2 kroki zamiast liczyć od zakupu.
   k = Math.max(k, krokiDo(poczatek, t, okresWpisu) - 1);
   data = dodajOkres(poczatek, okresWpisu, k);
-  while (data < t && k < 5000) {
+  for (let i = 0; data < t && i < 5000; i++) {
     k++;
     data = dodajOkres(poczatek, okresWpisu, k);
   }

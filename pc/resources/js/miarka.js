@@ -9,7 +9,10 @@ const ODSTEP_ETYKIET = 10;
 
 export function renderujMiarke(kontener, alarmy) {
   const poczatek = dzis();
-  const koniec = dodajMiesiace(poczatek, 3);
+  // Dziś ostatni dzień miesiąca - koniec też w ostatnim dniu miesiąca (28.02 → 31.05), tak samo jak alarm
+  // „za 3 miesiące” w spisie „Roczne” (poziomRoczny: dodajMiesiace(31.05, -3) = 28.02).
+  const ostatniDzien = poczatek.getDate() === new Date(poczatek.getFullYear(), poczatek.getMonth() + 1, 0).getDate();
+  const koniec = ostatniDzien ? new Date(poczatek.getFullYear(), poczatek.getMonth() + 4, 0) : dodajMiesiace(poczatek, 3);
   const zakres = roznicaDni(poczatek, koniec);
   const pozycja = (data) => (roznicaDni(poczatek, data) / zakres) * 100;
 

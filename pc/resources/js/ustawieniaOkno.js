@@ -23,6 +23,7 @@ const OPISY_TELEFONU = {
   archiwum: tekst('Wykreślone pozycje trafiają do „Anulowanych” pod listą (do przywrócenia), a paragon liczy, ile oszczędzasz. Wyłączone - wykreślenie usuwa na zawsze.'),
   kategorie: tekst('Kategoria przy edycji pozycji (rozrywka, praca, AI…), zakładki z filtrem nad listą i paragon z podziałem na kategorie.'),
   firma: tekst('Znacznik „na firmę” przy edycji pozycji, osobna suma kosztów firmowych na paragonie i „pobierz fakturę” po każdej płatności.'),
+  krzywe: tekst('Pieczątki, paragon i „!” lekko przekrzywione, jak na papierze. Wyłączone - wszystko stoi prosto.'),
 };
 
 // Zakładka, na której okno zamknięto - przy następnym otwarciu (do zamknięcia aplikacji) wraca tam.

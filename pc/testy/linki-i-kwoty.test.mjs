@@ -8,7 +8,7 @@ test('bezpiecznyLink: tylko http i https', () => {
   assert.equal(bezpiecznyLink('example.com'), 'https://example.com/');
   assert.equal(bezpiecznyLink(' https://netflix.com/pl '), 'https://netflix.com/pl');
   assert.equal(bezpiecznyLink('http://example.com'), 'http://example.com/');
-  for (const zly of ['javascript:alert(1)', 'file:///C:/Windows/notepad.exe', 'ms-settings:privacy', 'search-ms:query=x', 'data:text/html,<b>x</b>', 'vbscript:x', 'a b.com', 'bezkropki', '', null]) {
+  for (const zly of ['javascript:alert(1)', 'file:///C:/Windows/notepad.exe', 'ms-settings:privacy', 'search-ms:query=x', 'data:text/html,<b>x</b>', 'vbscript:x', 'https://bank.pl@zla.example/', 'bank.pl:haslo@zla.example', 'a b.com', 'bezkropki', '', null]) {
     assert.equal(bezpiecznyLink(zly), null, String(zly));
   }
 });
@@ -51,3 +51,10 @@ test('kursy NBP: plik zapisywany tylko przy zmianie, wynik mówi, czy przelicza�
   assert.equal(zapisy.length, 2);
 });
 
+
+test('kwota dłuższa niż 12 cyfr przed przecinkiem - błędna (bez „1e+21” i Infinity)', async () => {
+  const { parsujKoszt } = await import('../resources/js/dane.js');
+  assert.equal(parsujKoszt('9'.repeat(400)), undefined);
+  assert.equal(parsujKoszt('1000000000000000000000'), undefined);
+  assert.equal(parsujKoszt('999999999999,99'), 999999999999.99);
+});

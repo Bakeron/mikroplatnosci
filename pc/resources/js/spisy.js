@@ -1,16 +1,18 @@
 // Spisy terminów (roczne i do wycofania) - wspólne dla PC i telefonu.
 
-import { formatujDate, roznicaDni, dzis } from './alarmy.js';
+import { formatujDate, roznicaDni, dzis, okres } from './alarmy.js';
 import { waluta, naPln, formatujKwote } from './waluty.js';
 import { nazwaWpisu } from './dane.js';
 import { t, tn } from './teksty.js';
+import { funkcja } from './funkcje.js';
 
 // Przetłumaczony szablon pocięty na części: {nazwa} zastąpione wartością (tekst, { w } albo lista części).
 const czesci = (szablon, wartosci) => szablon.split(/\{(\w+)\}/).flatMap((s, i) => (i % 2 ? wartosci[s] ?? [] : s ? [s] : []));
 
 // Części opisu: zwykły tekst albo { w: tekst } - wyróżnione (data i liczba dni).
 function opisAlarmu(a, jednorazowa) {
-  if (!a.data) return [t('brak daty zakupu - uzupełnij')];
+  // Bez terminu: brak daty zakupu albo (stary wpis z odstępem dat ani miesięcznym, ani rocznym) brak okresu.
+  if (!a.data) return [okres(a.wpis).typ ? t('brak daty zakupu - uzupełnij') : (funkcja('okresy') ? t('brak okresu - wybierz mies. / rok / inny') : t('brak okresu - wybierz mies. albo rok'))];
   const data = { w: formatujDate(a.data) };
   const dni = roznicaDni(dzis(), a.data);
   if (a.poziom === 'minal') return czesci(t('termin minął {data} - sprawdź, czy anulowano'), { data });

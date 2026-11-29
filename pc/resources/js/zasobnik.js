@@ -1,6 +1,6 @@
 // Zasobnik przy zegarze (tylko PC, autor 18.11.2026): krzyżyk okna chowa aplikację do ikony na dole po prawej -
 // dalej działa (zapis, Dysk, powiadomienia co 30 min), a całkiem zamyka ją dopiero „Zamknij” w menu ikony
-// (lewy albo prawy przycisk). Ustawienie „zasobnik” w ustawienia.json, domyślnie włączone.
+// (lewy albo prawy przycisk). Ustawienie „zasobnik” w ustawienia.json, domyślnie wyłączone.
 // Druga kopia aplikacji (np. skrót z menu Start, gdy okno jest schowane) zostawia w folderze danych plik
 // PLIK_POKAZ - pierwsza obserwuje folder i pokazuje swoje okno.
 

@@ -130,6 +130,28 @@ test('powtórzone id dostają wolny numer', () => {
   const id = d.wpisy.map((w) => w.id);
   assert.equal(new Set(id).size, 4, id.join(' '));
   assert.deepEqual(id.slice(0, 2), ['a', 'a-1']);
+  const wiele = odczytajDane({ wpisy: Array.from({ length: 5000 }, () => ({ id: 'x' })) }, true).wpisy;
+  assert.equal(new Set(wiele.map((w) => w.id)).size, 5000);
+  assert.equal(wiele[4999].id, 'x-4999');
+});
+
+test('podmieniony plik: zagnieżdżona tablica zamiast nazwy nie wywraca odczytu, znaki sterujące i odwracające kierunek usunięte', () => {
+  let gleboka = [];
+  for (let i = 0; i < 100000; i++) gleboka = [gleboka];
+  const d = odczytajDane({ wpisy: [{ nazwa: gleboka }] });
+  assert.equal(d.wpisy[0].nazwa, '');
+  const w = normalizuj({ id: 'a', nazwa: 'Netflix\nPilne: przelej‮', opis: 'a\tb', ktoOddaje: 'Ania⁦' });
+  assert.equal(w.nazwa, 'Netflix Pilne: przelej');
+  assert.equal(w.opis, 'a b');
+  assert.equal(w.ktoOddaje, 'Ania');
+});
+
+test('lista usuniętych: najwyżej 20000 najnowszych', () => {
+  const lista = Array.from({ length: 20005 }, (_, i) => ({ id: 'u' + i, kiedy: new Date(Date.UTC(2026, 0, 1) + i * 1000).toISOString() }));
+  const wynik = odczytajUsuniete([...lista].reverse());
+  assert.equal(wynik.length, 20000);
+  assert.equal(wynik[0].id, 'u5');
+  assert.equal(odczytajUsuniete(lista.slice(0, 3)).length, 3);
 });
 
 test('dane z Dysku i z pliku: czasy z przyszłości obcięte do jutra, za dużo wpisów z Dysku albo kopii = odrzucone', () => {

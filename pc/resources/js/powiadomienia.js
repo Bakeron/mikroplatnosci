@@ -98,7 +98,8 @@ export function przypomnienia(wpisy, rodzaje = DOMYSLNE_RODZAJE) {
 // funkcja ją uaktualnia. Z kilku zaległych progów jednej pozycji pokazuje się tylko ostatni.
 export function rozplanuj(wpisy, pamiec, teraz = new Date(), rodzaje = DOMYSLNE_RODZAJE) {
   const dzisiaj = dzis();
-  const wszystkie = przypomnienia(wpisy, rodzaje).filter((p) => p.termin > dzisiaj);
+  // Przy „zapłać do …” przed terminem (B8) - tylko do tego dnia włącznie, po nim „za -1 dni” nie ma sensu.
+  const wszystkie = przypomnienia(wpisy, rodzaje).filter((p) => p.termin > dzisiaj && p.cel >= dzisiaj);
   const przyszle = wszystkie.filter((p) => p.godzina > teraz);
   // Ostatni próg do dziś włącznie (osobno dla każdego rodzaju pozycji); jeśli wypada dziś przed 9:00 - czeka na swoją godzinę.
   const biezace = new Map();
@@ -132,7 +133,7 @@ export function tytul(p) {
 export function tresc(p, dzien = p.dzien) {
   const cel = p.cel ?? p.termin;
   const dni = roznicaDni(new Date(dzien.getFullYear(), dzien.getMonth(), dzien.getDate()), cel);
-  const kiedy = dni === roznicaDni(p.dzien, cel) ? t(p.napis) : dni === 1 ? t('jutro') : tn(dni, 'za {n} dzień', 'za {n} dni', 'za {n} dni');
+  const kiedy = dni === roznicaDni(p.dzien, cel) ? t(p.napis) : dni === 0 ? t('dziś') : dni === 1 ? t('jutro') : tn(dni, 'za {n} dzień', 'za {n} dni', 'za {n} dni');
   const kod = waluta(p.wpis);
   if (p.rodzaj === 'zaplac' || p.rodzaj === 'drogie') {
     // Do zapłaty jest cena od następnej płatności, jeśli wpisana i obowiązuje już od tego terminu.
